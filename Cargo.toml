@@ -1,0 +1,29 @@
+[package]
+name = "komagif"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.88"
+description = "A zero-dependency GIF encoder and decoder for Rust and WebAssembly."
+readme = "README.md"
+license = "MIT"
+repository = "https://github.com/OS-Software-JP/KomaGIF"
+keywords = ["gif", "animation", "encoder", "decoder", "wasm"]
+categories = ["multimedia::images", "multimedia::encoding", "wasm"]
+include = [
+    "/src/**/*.rs",
+    "/tests/*.rs",
+    "/tests/fixtures/*.gif",
+    # Allow the optional web_parity test to run from the unpacked crate.
+    "/web/build.mjs",
+    "/web/index.ts",
+    "/web/parity.mjs",
+    "/docs/komagif.d.ts",
+    "/README.md",
+    "/LICENSE",
+]
+
+[features]
+default = []
+wasm-api = []
+
+[dependencies]

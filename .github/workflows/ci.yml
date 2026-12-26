@@ -1,0 +1,62 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  minimum-rust:
+    name: Rust 1.88 on Windows
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install 1.88.0 --profile minimal --target wasm32-unknown-unknown --no-self-update
+      - run: cargo +1.88.0 test --locked --offline
+      - run: cargo +1.88.0 rustc --locked --offline --lib --release --features wasm-api --target wasm32-unknown-unknown --crate-type cdylib
+
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Set up stable Rust
+        run: |
+          rustup toolchain install stable --profile minimal --component clippy,rustfmt --target wasm32-unknown-unknown --no-self-update
+          rustup default stable
+      - name: Check Rust and WebAssembly
+        env:
+          RUSTDOCFLAGS: -D warnings -D missing_docs
+        run: |
+          cargo fmt --check
+          cargo clippy --locked --all-targets --all-features -- -D warnings
+          cargo clippy --locked --target wasm32-unknown-unknown --features wasm-api -- -D warnings
+          cargo test --locked
+          cargo doc --locked --no-deps
+      - name: Test the unpacked crate offline
+        run: |
+          cargo package --locked
+          cargo test --locked --offline --manifest-path target/package/komagif-*/Cargo.toml
+      - name: Test Web API, TypeScript declarations and native parity
+        run: |
+          node web/build.mjs
+          node --test web/index.test.mjs
+          npm exec --yes --package=typescript@5.9.3 -- tsc -p web/tsconfig.json
+      - name: Install and test the npm tarball offline
+        run: |
+          node web/build.mjs --package
+          node --test web/package.test.mjs

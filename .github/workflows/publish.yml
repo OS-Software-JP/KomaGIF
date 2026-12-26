@@ -1,0 +1,78 @@
+name: Publish packages
+
+# The first release is bootstrapped manually. See docs/release.md.
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: 'Type komagif@<version> to confirm publication'
+        required: true
+        type: string
+      registry:
+        description: 'Publish to one registry or both'
+        required: true
+        type: choice
+        options: [both, crates.io, npm]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-komagif
+  cancel-in-progress: false
+
+jobs:
+  checks:
+    uses: ./.github/workflows/ci.yml
+
+  publish:
+    needs: checks
+    if: >-
+      github.repository == 'OS-Software-JP/KomaGIF' &&
+      github.event.repository.visibility == 'public' &&
+      github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: release
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Require the exact package name and version
+        env:
+          CONFIRM: ${{ inputs.confirm }}
+        run: |
+          version=$(cargo metadata --no-deps --locked --format-version 1 | jq -er '.packages[] | select(.name == "komagif") | .version')
+          test "$CONFIRM" = "komagif@$version"
+      - name: Use stable Rust
+        run: |
+          rustup toolchain install stable --profile minimal --no-self-update
+          rustup default stable
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: inputs.registry == 'npm' || inputs.registry == 'both'
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Build and check the npm package
+        if: inputs.registry == 'npm' || inputs.registry == 'both'
+        run: |
+          rustup target add wasm32-unknown-unknown
+          node web/build.mjs
+          node web/build.mjs --package
+          node --test web/package.test.mjs
+      - name: Obtain a short-lived crates.io token
+        if: inputs.registry == 'crates.io' || inputs.registry == 'both'
+        id: auth
+        uses: rust-lang/crates-io-auth-action@3268eb413133e2960fa4ae0e963ca76380c54cd9 # v1.0.6
+      - name: Publish to crates.io
+        if: inputs.registry == 'crates.io' || inputs.registry == 'both'
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
+        run: cargo publish --locked --registry crates-io
+      - name: Publish to npm with provenance
+        if: inputs.registry == 'npm' || inputs.registry == 'both'
+        working-directory: target/npm
+        run: npm publish --access public --provenance --ignore-scripts
