@@ -6,7 +6,7 @@ ZeroBG の背景除去処理で、KomaGIF を使って全フレームを先に�
 
 **ZeroBG の公開コミット `ec9ec87` だけでは再実行できない。** 検証には、処理用とメディア用の Worker を導入した ZeroBG の開発中の作業ツリーを使った。`ec9ec87` には `src/lib/processing.worker.ts` や `src/lib/media/workerClient.ts` が含まれていない。[run.mjs](run.mjs) は一時コピーのソースを部分的に置き換えるため、置換対象のコードが見つからないと検証を中止する。
 
-検証時と同じ Worker 構成の ZeroBG に依存パッケージを導入し、[Web 版のビルド環境](../../README.ja.md#インストール)、Bun、Google Chrome、`playwright-core` を用意する。パスは手元の環境に合わせ、KomaGIF のルートで実行する。`NODE_PATH` の指定は `playwright-core` を別の場所に置いた場合だけ必要。
+検証時と同じ Worker 構成の ZeroBG に依存パッケージを導入し、[Web 版のビルド環境](../../README.ja.md#開発)、Bun、Google Chrome、`playwright-core` を用意する。パスは手元の環境に合わせ、KomaGIF のルートで実行する。`NODE_PATH` の指定は `playwright-core` を別の場所に置いた場合だけ必要。
 
 ```powershell
 $env:NODE_PATH = 'C:/path/to/test-tools/node_modules'

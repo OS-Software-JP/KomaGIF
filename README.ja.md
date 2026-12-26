@@ -8,16 +8,18 @@ KomaGIF（コマジフ）は外部依存ゼロの Rust 製 GIF エンコーダ�
 - 部分更新を合成した画面全体を RGBA で 1 フレームずつ取得できます。
 - 透過アニメーションの書き出しでは、各フレームの表示時間、ループ、メモリ使用量の上限を指定できます。
 
+## インストール
+
+| 環境 | プロジェクトで実行するコマンド | パッケージと API |
+| --- | --- | --- |
+| Rust 1.88 以降 | `cargo add komagif` | [crates.io](https://crates.io/crates/komagif) · [docs.rs](https://docs.rs/komagif/latest/komagif/) |
+| JavaScript / TypeScript | `npm install komagif` | [npm](https://www.npmjs.com/package/komagif) · [TypeScript 型定義](https://github.com/OS-Software-JP/KomaGIF/blob/main/docs/komagif.d.ts) |
+
+npm パッケージには ES モジュール、TypeScript の型定義、ビルド済みの WebAssembly バイナリが含まれます。Rust のインストールは不要です。
+
 ## Rust で使う
 
-Rust 1.88 以降を使います。ローカルで使う場合は、利用するプロジェクトの `Cargo.toml` に以下を追加します。次の例は KomaGIF と同じ親ディレクトリにプロジェクトがある場合です。
-
-```toml
-[dependencies]
-komagif = { path = "../KomaGIF" }
-```
-
-crates.io への初回公開後は `cargo add komagif` でインストールできます。
+次の例はそれぞれ、バイナリクレートの `src/main.rs` に保存して `cargo run` で実行できます。
 
 ### 静止画
 
@@ -64,22 +66,11 @@ fn main() -> komagif::Result<()> {
 
 ## JavaScript・TypeScript で使う
 
-ES モジュールに TypeScript の型定義と WebAssembly バイナリを同梱しています。ブラウザでの実行に Node.js や外部パッケージは不要です。
-
-### インストール
-
-ソースからビルドする場合は、Rust 1.88 以降と Node.js 24 を使います。KomaGIF リポジトリのルートで次のコマンドを実行してください。`rustup target add` は初回のみ必要です。
-
-```sh
-rustup target add wasm32-unknown-unknown
-node web/build.mjs
-```
-
-`target/web/` に `index.js`、`index.d.ts`、`komagif.wasm`、`package.json` が生成されます。KomaGIF と同じ親ディレクトリにあるプロジェクトからは `npm install ../KomaGIF/target/web` で利用できます。npm への初回公開後は `npm install komagif` でビルド済みのパッケージを入手できます。
+同梱の `komagif.wasm` で一度初期化したコーデックは、複数の画像で使い回せます。ブラウザでの実行に Node.js や外部パッケージは不要です。
 
 ### Node.js
 
-次のコードを `example.mjs` に保存し、Node.js 24 で `node example.mjs` を実行します。パッケージ内の WASM は `komagif/komagif.wasm` から取得できます。初期化したコーデックは複数の画像で使い回せます。
+次のコードを `example.mjs` に保存し、Node.js 24 で `node example.mjs` を実行します。パッケージ内の WASM は `komagif/komagif.wasm` から取得できます。
 
 ```js
 import { readFile } from "node:fs/promises";
@@ -109,7 +100,7 @@ try {
 
 ### ブラウザの Worker
 
-インストールしたパッケージまたは `target/web/` から、`index.js` と `komagif.wasm` を次のモジュール Worker（`worker.js`）と同じ場所に配信します。受信処理は起動直後に登録します。最初のメッセージで WASM を初期化し、同じ Worker 内で再利用します。読み込みに失敗した場合は次のメッセージで再試行します。
+`node_modules/komagif/` から `index.js` と `komagif.wasm` をコピーし、次のモジュール Worker（`worker.js`）と同じディレクトリから配信します。受信処理は起動直後に登録します。最初のメッセージで WASM を初期化し、同じ Worker 内で再利用します。読み込みに失敗した場合は次のメッセージで再試行します。
 
 ```js
 import { createKomaGif } from "./index.js";
@@ -151,7 +142,7 @@ self.onmessage = async ({ data: bytes }) => {
 };
 ```
 
-次のコードをページ側のモジュールとして `worker.js` と同じディレクトリに置きます。`sample.gif` は HTML ファイルと同じ場所に置いてください。Worker に GIF のバイト列を `Uint8Array` で送ると、画像情報、各フレーム（`rgba` と `delayMs`）、完了通知の順に届きます。この例では 1 件の処理で Worker を終了します。大きなアニメーションでは Worker 内でフレームを処理すると、メインスレッドに未処理の画像がたまるのを防げます。
+次のコードをページ側のモジュールとして `worker.js` と同じディレクトリに置きます。`sample.gif` は HTML ファイルと同じ場所に置いてください。Worker に GIF のバイト列を `Uint8Array` で送ると、画像情報（`data.info`）、各フレーム（`data.frame.rgba` と `data.frame.delayMs`）、完了通知（`data.done`）の順に届きます。この例では 1 件の処理で Worker を終了します。大きなアニメーションでは Worker 内でフレームを処理すると、メインスレッドに未処理の画像がたまるのを防げます。
 
 ```js
 const response = await fetch("./sample.gif");
@@ -176,7 +167,20 @@ worker.postMessage(bytes, [bytes.buffer]);
 
 ## 開発
 
-ひととおり検査するには、先に上記の手順で Web 版をビルドしてください。`web/build.mjs` が `wasm-api` feature を指定して JavaScript との接続用関数を有効にします。Node.js 組み込みの `stripTypeScriptTypes` を使うため、バージョンによっては実験的機能の警告が表示されます。
+Web 版をソースからビルドするには、Rust 1.88 以降と Node.js 24 を使います。KomaGIF リポジトリのルートで次のコマンドを実行してください。`rustup target add` は初回のみ必要です。
+
+```sh
+rustup target add wasm32-unknown-unknown
+node web/build.mjs
+```
+
+ビルド時に `wasm-api` feature が有効になり、`target/web/` に `index.js`、`index.d.ts`、`komagif.wasm`、`package.json` が生成されます。Node.js 組み込みの `stripTypeScriptTypes` を使うため、バージョンによっては実験的機能の警告が表示されます。
+
+手元の変更は、KomaGIF と同じ親ディレクトリにあるプロジェクトから試せます。利用側のプロジェクトで、Rust なら `cargo add --path ../KomaGIF`、JavaScript なら `npm install ../KomaGIF/target/web` を実行します。
+
+### テスト
+
+Web 版をビルドしてから、KomaGIF リポジトリのルートで次のコマンドを実行します。
 
 ```sh
 cargo test --locked
@@ -195,7 +199,7 @@ Web 版のテストでは、`wasm-api` の有無による公開関数の違い�
 
 - [配布物の検証と公開手順](https://github.com/OS-Software-JP/KomaGIF/blob/main/docs/release.md)では、両パッケージをローカルで確認する方法と公開手順を説明しています。
 - [仕様書](https://github.com/OS-Software-JP/KomaGIF/blob/main/docs/spec.md)に、入力互換性、フレーム合成の規則、検証項目をまとめています。
-- [公開 API](https://github.com/OS-Software-JP/KomaGIF/blob/main/docs/api.md)に、Rust と TypeScript の利用例、エラー、リソース上限を記載しています。[TypeScript 型定義](https://github.com/OS-Software-JP/KomaGIF/blob/main/docs/komagif.d.ts)も参照できます。
+- [公開 API](https://github.com/OS-Software-JP/KomaGIF/blob/main/docs/api.md)に、Rust と TypeScript の利用例、エラー、リソース上限を記載しています。
 - [内部モジュール設計](https://github.com/OS-Software-JP/KomaGIF/blob/main/docs/architecture.md)で、データの流れ、メモリ管理、テストの範囲を説明します。
 - [ZeroBG での検証事例](https://github.com/OS-Software-JP/KomaGIF/blob/main/integration/zerobg/README.md)では、[InSPyReNet による背景除去](https://github.com/OS-Software-JP/KomaGIF/blob/main/integration/zerobg/README.md#実モデルでの変換)を含め、Chrome で一括デコードと逐次デコードの出力とピークメモリを比較しています。再現には別途、検証時の ZeroBG の開発版とテスト素材が必要です。
 

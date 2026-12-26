@@ -182,7 +182,7 @@ Worker ごとに `createKomaGif` で非同期に初期化し、その後の操�
 
 **背景除去の結果をフレームごとに書き出す例**
 
-以下では [Web 版のビルド](../README.ja.md#インストール)で生成した `target/web/` をローカルパッケージ `komagif` として参照し、WASM はアプリから配信する。JS と WASM は同じビルドのものを組み合わせる。
+以下では [npm からインストール](../README.ja.md#インストール)した `komagif` を使う。同じパッケージの `komagif.wasm` を、ビルド後の Worker モジュールと同じディレクトリから配信する。
 
 ```ts
 import { createKomaGif, type KomaGif, type RgbaInput } from "komagif";

@@ -8,16 +8,18 @@ KomaGIF is a zero-dependency GIF encoder and decoder for Rust and WebAssembly. I
 - Decode partial updates into full RGBA frames, one at a time.
 - Encode transparent animations with per-frame delays, loop settings and configurable memory limits.
 
+## Install
+
+| Environment | Run in your project | Package and API |
+| --- | --- | --- |
+| Rust 1.88 or later | `cargo add komagif` | [crates.io](https://crates.io/crates/komagif) · [docs.rs](https://docs.rs/komagif/latest/komagif/) |
+| JavaScript / TypeScript | `npm install komagif` | [npm](https://www.npmjs.com/package/komagif) · [TypeScript declarations](https://github.com/OS-Software-JP/KomaGIF/blob/main/docs/komagif.d.ts) |
+
+The npm package includes the ES module, TypeScript declarations and a prebuilt WebAssembly binary. You can use it without installing Rust.
+
 ## Rust
 
-Use Rust 1.88 or later. For a local checkout, add the following dependency to your application's `Cargo.toml`. This example assumes the application and KomaGIF are sibling directories.
-
-```toml
-[dependencies]
-komagif = { path = "../KomaGIF" }
-```
-
-After the first release, install from crates.io with `cargo add komagif`.
+Save either example as `src/main.rs` in a binary crate, then run `cargo run`.
 
 ### Still image
 
@@ -64,22 +66,11 @@ Replace `Vec::new()` with a file or another `std::io::Write` target to stream co
 
 ## JavaScript and TypeScript
 
-The ES module ships with TypeScript declarations and a WebAssembly binary. Browser apps need no Node.js runtime or third-party packages.
-
-### Install
-
-To build from source, use Rust 1.88 or later and Node.js 24. Run these commands in the KomaGIF repository. You only need to add the Rust target once.
-
-```sh
-rustup target add wasm32-unknown-unknown
-node web/build.mjs
-```
-
-This generates `index.js`, `index.d.ts`, `komagif.wasm` and `package.json` in `target/web/`. From a sibling app, run `npm install ../KomaGIF/target/web`. After the first release, install the prebuilt package with `npm install komagif`.
+Initialize the codec once with the bundled `komagif.wasm` and reuse it for multiple images. Browser apps need no Node.js runtime or third-party packages.
 
 ### Node.js
 
-Save this as `example.mjs` and run `node example.mjs` with Node.js 24. The package exports the binary at `komagif/komagif.wasm`. Initialize the codec once and reuse it for multiple images.
+Save this as `example.mjs` and run `node example.mjs` with Node.js 24. The package exports the binary at `komagif/komagif.wasm`.
 
 ```js
 import { readFile } from "node:fs/promises";
@@ -109,7 +100,7 @@ try {
 
 ### Browser worker
 
-Serve `index.js` and `komagif.wasm` from the installed package or `target/web/` alongside this module worker, `worker.js`. The worker registers its message handler immediately. It initializes WebAssembly on the first request and shares the result. If loading fails, the next request retries.
+Copy `index.js` and `komagif.wasm` from `node_modules/komagif/` and serve them alongside this module worker, `worker.js`. The worker registers its message handler immediately. It initializes WebAssembly on the first request and shares the result. If loading fails, the next request retries.
 
 ```js
 import { createKomaGif } from "./index.js";
@@ -151,7 +142,7 @@ self.onmessage = async ({ data: bytes }) => {
 };
 ```
 
-Run this in a page module next to `worker.js`, with `sample.gif` next to the page. The worker accepts a `Uint8Array` and sends image metadata, each frame (`rgba` and `delayMs`), then a completion message. This page stops the worker after one request. For large animations, process frames inside the worker to avoid queuing full canvases on the main thread.
+Run this in a page module next to `worker.js`, with `sample.gif` next to the page. The worker accepts a `Uint8Array` and sends image metadata (`data.info`), each frame (`data.frame.rgba` and `data.frame.delayMs`), then a completion message (`data.done`). This page stops the worker after one request. For large animations, process frames inside the worker to avoid queuing full canvases on the main thread.
 
 ```js
 const response = await fetch("./sample.gif");
@@ -176,7 +167,20 @@ worker.postMessage(bytes, [bytes.buffer]);
 
 ## Development
 
-Build the WebAssembly package as described above before running the full checks. `web/build.mjs` enables the `wasm-api` feature for the JavaScript bindings. Some Node.js versions print an experimental warning for the built-in `stripTypeScriptTypes` function.
+To build the web package from source, use Rust 1.88 or later and Node.js 24. Run these commands in the KomaGIF repository root. You only need to add the Rust target once.
+
+```sh
+rustup target add wasm32-unknown-unknown
+node web/build.mjs
+```
+
+The build enables the `wasm-api` feature and writes `index.js`, `index.d.ts`, `komagif.wasm` and `package.json` to `target/web/`. Some Node.js versions print an experimental warning for the built-in `stripTypeScriptTypes` function.
+
+To try local changes in a project next to the KomaGIF checkout, run `cargo add --path ../KomaGIF` for Rust or `npm install ../KomaGIF/target/web` for JavaScript.
+
+### Tests
+
+After building the web package, run these checks from the KomaGIF repository root.
 
 ```sh
 cargo test --locked
@@ -195,7 +199,7 @@ The web tests check the exports with and without `wasm-api`. They also compare n
 
 - [Package checks and releases](https://github.com/OS-Software-JP/KomaGIF/blob/main/docs/release.md) explains how to inspect and test both packages locally.
 - [Specification](https://github.com/OS-Software-JP/KomaGIF/blob/main/docs/spec.md) covers input compatibility, frame composition and test cases.
-- [Public API](https://github.com/OS-Software-JP/KomaGIF/blob/main/docs/api.md) includes Rust and TypeScript examples, errors and resource limits. See also the [TypeScript declarations](https://github.com/OS-Software-JP/KomaGIF/blob/main/docs/komagif.d.ts).
+- [Public API](https://github.com/OS-Software-JP/KomaGIF/blob/main/docs/api.md) includes Rust and TypeScript examples, errors and resource limits.
 - [Architecture](https://github.com/OS-Software-JP/KomaGIF/blob/main/docs/architecture.md) covers data flow, memory management and test coverage.
 - [ZeroBG case study](https://github.com/OS-Software-JP/KomaGIF/blob/main/integration/zerobg/README.md) compares GIF output and peak memory for two decoding strategies in Chrome, including [background removal with InSPyReNet](https://github.com/OS-Software-JP/KomaGIF/blob/main/integration/zerobg/README.md#実モデルでの変換). Reproducing the measurements requires a separate ZeroBG development build and test assets.
 
